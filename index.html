@@ -13,68 +13,111 @@
         }
 
         body {
-            background: #0a0a0a;
+            background: #000000;
             color: #c0c0c0;
             font-family: 'Consolas', 'Lucida Console', 'Courier New', monospace;
             height: 100vh;
+            width: 100vw;
             display: flex;
             justify-content: center;
             align-items: center;
-            padding: 20px;
             overflow: hidden;
             cursor: default;
-        }
-
-        /* Scanline effect */
-        body::before {
-            content: '';
             position: fixed;
             top: 0;
             left: 0;
-            width: 100%;
-            height: 100%;
-            background: repeating-linear-gradient(
-                0deg,
-                rgba(0, 0, 0, 0.05) 0px,
-                rgba(0, 0, 0, 0.05) 1px,
-                transparent 1px,
-                transparent 3px
-            );
-            pointer-events: none;
-            z-index: 1000;
         }
 
-        .window {
+        /* Full black overlay for initial black screen */
+        #blackOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #000000;
+            z-index: 99999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.3s;
+        }
+
+        #blackOverlay.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        /* Fullscreen click trigger - invisible but captures clicks */
+        #fsTrigger {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 99998;
+            cursor: pointer;
+            background: rgba(0,0,0,0);
+        }
+
+        /* Container for windows - centered */
+        .windows-container {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            width: 95%;
+            max-width: 950px;
+            max-height: 90vh;
+            opacity: 0;
+            animation: fadeInWindows 0.3s ease forwards;
+            animation-delay: 0.8s;
+        }
+
+        @keyframes fadeInWindows {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+
+        /* Individual command prompt windows */
+        .cmd-window {
             background: #1a1a1a;
             border: 1px solid #3a3a3a;
-            border-radius: 6px;
-            width: 100%;
-            max-width: 900px;
-            box-shadow: 0 0 60px rgba(0, 0, 0, 0.95), 0 0 120px rgba(0, 50, 0, 0.15);
+            border-radius: 4px;
             overflow: hidden;
-            position: relative;
-            transition: none;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.9);
+            flex-shrink: 0;
+            animation: windowPop 0.2s ease-out;
         }
 
-        /* Title bar - no close button */
+        .cmd-window:nth-child(1) { animation-delay: 0.8s; }
+        .cmd-window:nth-child(2) { animation-delay: 1.0s; }
+        .cmd-window:nth-child(3) { animation-delay: 1.2s; }
+
+        @keyframes windowPop {
+            0% { transform: scale(0.95); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        /* Title bar */
         .title-bar {
             background: #2d2d2d;
-            padding: 8px 12px;
+            padding: 6px 12px;
             display: flex;
             align-items: center;
             border-bottom: 1px solid #3a3a3a;
             user-select: none;
+            min-height: 30px;
         }
 
         .window-controls {
             display: flex;
-            gap: 8px;
-            margin-right: 12px;
+            gap: 6px;
+            margin-right: 10px;
         }
 
         .control {
-            width: 12px;
-            height: 12px;
+            width: 10px;
+            height: 10px;
             border-radius: 50%;
             display: inline-block;
         }
@@ -97,44 +140,43 @@
 
         .title-text {
             color: #c0c0c0;
-            font-size: 12px;
+            font-size: 11px;
             font-family: 'Segoe UI', Arial, sans-serif;
             flex: 1;
         }
 
         .title-text span {
             background: #3a3a3a;
-            padding: 1px 10px;
+            padding: 1px 8px;
             border-radius: 3px;
-            font-size: 11px;
+            font-size: 10px;
         }
 
-        /* Terminal */
+        /* Terminal content */
         .terminal {
             background: #0a0a0a;
-            padding: 14px 18px;
-            min-height: 500px;
-            max-height: 600px;
+            padding: 10px 14px;
+            font-size: 12px;
+            line-height: 1.4;
+            max-height: 180px;
             overflow-y: auto;
-            font-size: 13px;
-            line-height: 1.5;
-            position: relative;
+            min-height: 80px;
         }
 
         .terminal::-webkit-scrollbar {
-            width: 6px;
+            width: 4px;
             background: #0a0a0a;
         }
         .terminal::-webkit-scrollbar-thumb {
             background: #2a2a2a;
-            border-radius: 3px;
+            border-radius: 2px;
         }
 
         .line {
             white-space: pre-wrap;
             word-wrap: break-word;
             opacity: 0;
-            animation: typeIn 0.05s ease forwards;
+            animation: typeIn 0.03s ease forwards;
             margin-bottom: 0px;
         }
 
@@ -147,46 +189,27 @@
         .green { color: #4af626; }
         .yellow { color: #e6db74; }
         .red { color: #ff4444; }
-        .blue { color: #66d9ef; }
         .gray { color: #888888; }
         .white { color: #f8f8f2; }
         .cyan { color: #66d9ef; }
-        .magenta { color: #f92672; }
         .prompt { color: #4af626; }
-        .path { color: #66d9ef; }
 
-        /* Blink cursor */
-        .blink-cursor {
-            display: inline-block;
-            width: 10px;
-            height: 18px;
-            background: #c0c0c0;
-            animation: blink 0.6s step-end infinite;
-            vertical-align: text-bottom;
-            margin-left: 2px;
-        }
-
-        @keyframes blink {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0; }
-        }
-
-        /* Progress bar */
+        /* Progress bar for window 3 */
         .progress-container {
-            margin-top: 8px;
+            margin-top: 4px;
             width: 100%;
             background: #1a1a1a;
             border: 1px solid #2a2a2a;
-            border-radius: 3px;
+            border-radius: 2px;
             padding: 1px;
         }
 
         .progress-bar {
-            height: 18px;
+            height: 14px;
             background: #4af626;
             width: 0%;
-            animation: progressFill 15s ease-in-out forwards;
-            border-radius: 2px;
+            animation: progressFill 12s ease-in-out forwards;
+            border-radius: 1px;
             position: relative;
         }
 
@@ -197,7 +220,7 @@
             left: 0;
             right: 0;
             bottom: 0;
-            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.08), transparent);
             animation: shimmer 0.8s infinite;
         }
 
@@ -208,413 +231,449 @@
 
         @keyframes progressFill {
             0% { width: 0%; }
-            15% { width: 8%; }
-            30% { width: 20%; }
-            45% { width: 38%; }
-            60% { width: 55%; }
-            75% { width: 72%; }
-            88% { width: 88%; }
+            20% { width: 12%; }
+            40% { width: 30%; }
+            60% { width: 52%; }
+            80% { width: 76%; }
+            95% { width: 94%; }
             100% { width: 100%; }
         }
 
         .progress-label {
-            color: #888;
-            font-size: 11px;
-            margin-top: 4px;
+            color: #666;
+            font-size: 10px;
+            margin-top: 2px;
             text-align: center;
         }
 
-        /* FINAL MESSAGE - BIG AND SCARY */
+        /* FINAL MESSAGE - shows in the last window */
         .final-message {
             display: none;
-            margin-top: 25px;
-            padding: 25px;
-            border: 2px solid #ff0000;
-            border-radius: 6px;
+            margin-top: 10px;
+            padding: 12px;
+            border: 1px solid #ff0000;
+            border-radius: 4px;
             background: #0d0000;
             text-align: center;
-            animation: pulseRed 1s ease-in-out infinite;
-            box-shadow: 0 0 40px rgba(255, 0, 0, 0.2);
         }
 
         .final-message.show {
             display: block;
-            animation: fadeInBig 0.8s ease;
+            animation: fadeInBig 0.5s ease;
         }
 
         @keyframes fadeInBig {
-            0% { opacity: 0; transform: scale(0.8); }
+            0% { opacity: 0; transform: scale(0.9); }
             100% { opacity: 1; transform: scale(1); }
         }
 
-        @keyframes pulseRed {
-            0%, 100% { 
-                border-color: #ff0000;
-                box-shadow: 0 0 40px rgba(255, 0, 0, 0.2);
-            }
-            50% { 
-                border-color: #ff4444;
-                box-shadow: 0 0 80px rgba(255, 0, 0, 0.4);
-            }
-        }
-
         .final-message .big {
-            font-size: 42px;
+            font-size: 28px;
             color: #ff0000;
             font-weight: bold;
-            text-shadow: 0 0 30px rgba(255, 0, 0, 0.5);
-            font-family: 'Segoe UI', Arial, sans-serif;
-            letter-spacing: 2px;
-        }
-
-        .final-message .sub {
-            color: #cc4444;
-            font-size: 16px;
-            margin-top: 10px;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.4);
             font-family: 'Segoe UI', Arial, sans-serif;
         }
 
         .final-message .skulls {
-            font-size: 60px;
-            margin-top: 10px;
+            font-size: 40px;
             display: block;
-            animation: floatSkulls 2s ease-in-out infinite;
+            margin-top: 4px;
         }
 
-        @keyframes floatSkulls {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-10px); }
+        .final-message .sub {
+            color: #aa3333;
+            font-size: 13px;
+            font-family: 'Segoe UI', Arial, sans-serif;
         }
 
-        /* Status bar */
+        /* Status bar at bottom of each window */
         .status-bar {
             background: #1a1a1a;
             border-top: 1px solid #2a2a2a;
-            padding: 4px 16px;
-            font-size: 11px;
-            color: #666;
+            padding: 2px 12px;
+            font-size: 10px;
+            color: #555;
             display: flex;
             justify-content: space-between;
             font-family: 'Segoe UI', Arial, sans-serif;
         }
 
         .status-dot {
-            width: 6px;
-            height: 6px;
+            width: 5px;
+            height: 5px;
             border-radius: 50%;
             display: inline-block;
             background: #4af626;
-            animation: pulse 1.5s infinite;
+            animation: pulse 1s infinite;
         }
 
         @keyframes pulse {
             0%, 100% { opacity: 1; }
-            50% { opacity: 0.3; }
+            50% { opacity: 0.2; }
         }
 
-        /* Screen shake */
-        .shake {
-            animation: screenShake 0.06s ease-in-out 6;
-        }
-
-        @keyframes screenShake {
-            0%, 100% { transform: translate(0, 0); }
-            25% { transform: translate(-3px, 2px); }
-            75% { transform: translate(3px, -2px); }
-        }
-
-        .flash {
-            animation: flashFade 0.08s ease;
-        }
-
-        @keyframes flashFade {
-            0% { background: rgba(74, 246, 38, 0.08); }
-            100% { background: transparent; }
-        }
-
-        /* Block exit overlay - invisible but traps clicks */
-        .trap-overlay {
+        /* Trap overlay - prevents clicking on anything else */
+        #trapOverlay {
             position: fixed;
             top: 0;
             left: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 9999;
+            width: 100vw;
+            height: 100vh;
+            z-index: 99997;
             pointer-events: none;
         }
 
-        /* Responsive */
-        @media (max-width: 600px) {
+        /* Hidden loading text on black screen */
+        .loading-text {
+            color: #333;
+            font-size: 14px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            animation: pulse 1.5s ease-in-out infinite;
+            letter-spacing: 2px;
+        }
+
+        @media (max-width: 700px) {
+            .windows-container {
+                width: 98%;
+                gap: 4px;
+            }
             .terminal {
-                font-size: 11px;
-                padding: 10px 12px;
-                min-height: 350px;
-                max-height: 450px;
+                font-size: 10px;
+                padding: 6px 10px;
+                max-height: 140px;
+                min-height: 60px;
             }
             .final-message .big {
-                font-size: 28px;
+                font-size: 20px;
             }
             .final-message .skulls {
-                font-size: 40px;
+                font-size: 28px;
+            }
+            .title-text {
+                font-size: 10px;
+            }
+            .title-text span {
+                font-size: 9px;
             }
         }
     </style>
 </head>
 <body>
 
-    <!-- Invisible trap overlay to block clicks on close buttons -->
-    <div class="trap-overlay" id="trapOverlay"></div>
+    <!-- BLACK OVERLAY - initial black screen -->
+    <div id="blackOverlay">
+        <div class="loading-text">▌ Loading Windows components... ▌</div>
+    </div>
 
-    <div class="window" id="window">
-        <div class="title-bar">
-            <div class="window-controls">
-                <span class="control close"></span>
-                <span class="control minimize"></span>
-                <span class="control maximize"></span>
+    <!-- FULLSCREEN TRIGGER - invisible click catcher -->
+    <div id="fsTrigger"></div>
+
+    <!-- TRAP OVERLAY - blocks clicks on anything outside our windows -->
+    <div id="trapOverlay"></div>
+
+    <!-- MAIN WINDOWS -->
+    <div class="windows-container" id="windowsContainer">
+        <!-- Window 1 -->
+        <div class="cmd-window" id="win1">
+            <div class="title-bar">
+                <div class="window-controls">
+                    <span class="control close"></span>
+                    <span class="control minimize"></span>
+                    <span class="control maximize"></span>
+                </div>
+                <div class="title-text"><span>C:\Windows\System32\cmd.exe</span></div>
             </div>
-            <div class="title-text">
-                <span>Administrator: C:\Windows\System32\cmd.exe</span>
+            <div class="terminal" id="term1">
+                <div id="output1"></div>
+            </div>
+            <div class="status-bar">
+                <span><span class="status-dot"></span> Connected</span>
+                <span id="ip1">192.168.1.104</span>
             </div>
         </div>
 
-        <div class="terminal" id="terminal">
-            <div id="output"></div>
-
-            <div class="progress-container" id="progressContainer" style="display:none;">
-                <div class="progress-bar" id="progressBar"></div>
+        <!-- Window 2 -->
+        <div class="cmd-window" id="win2">
+            <div class="title-bar">
+                <div class="window-controls">
+                    <span class="control close"></span>
+                    <span class="control minimize"></span>
+                    <span class="control maximize"></span>
+                </div>
+                <div class="title-text"><span>Administrator: C:\Windows\System32\cmd.exe</span></div>
             </div>
-            <div class="progress-label" id="progressLabel" style="display:none;">▶ COMPROMISING SYSTEM... 0%</div>
-
-            <div class="final-message" id="finalMessage">
-                <div class="big">🔓 GGS BRO YOU ARE COOKED</div>
-                <span class="skulls">💀💀</span>
-                <div class="sub">Your system has been fully compromised.</div>
-                <div class="sub" style="font-size:12px; color:#662222; margin-top:10px;">All data has been exfiltrated. This is a simulated demonstration.</div>
+            <div class="terminal" id="term2">
+                <div id="output2"></div>
+            </div>
+            <div class="status-bar">
+                <span><span class="status-dot"></span> Connected</span>
+                <span id="ip2">10.0.0.5</span>
             </div>
         </div>
 
-        <div class="status-bar">
-            <span><span class="status-dot"></span> <span id="statusText">Compromised</span></span>
-            <span id="ipDisplay">192.168.1.104:443</span>
-            <span id="timeDisplay"></span>
+        <!-- Window 3 - main one with final message -->
+        <div class="cmd-window" id="win3">
+            <div class="title-bar">
+                <div class="window-controls">
+                    <span class="control close"></span>
+                    <span class="control minimize"></span>
+                    <span class="control maximize"></span>
+                </div>
+                <div class="title-text"><span>Administrator: C:\Windows\System32\cmd.exe</span></div>
+            </div>
+            <div class="terminal" id="term3">
+                <div id="output3"></div>
+                <div class="progress-container" id="progressContainer" style="display:none;">
+                    <div class="progress-bar" id="progressBar"></div>
+                </div>
+                <div class="progress-label" id="progressLabel" style="display:none;">Processing... 0%</div>
+                <div class="final-message" id="finalMessage">
+                    <div class="big">🔓 GGS BRO YOU ARE COOKED</div>
+                    <span class="skulls">💀💀</span>
+                    <div class="sub">Your system has been fully compromised.</div>
+                </div>
+            </div>
+            <div class="status-bar">
+                <span><span class="status-dot" style="background:#ff0000;animation-duration:0.3s;"></span> <span id="statusText" style="color:#ff0000;">COMPROMISED</span></span>
+                <span id="ip3">185.165.29.101</span>
+            </div>
         </div>
     </div>
 
     <script>
         // ============================================================
-        // COMMAND SEQUENCE - FAST & AGGRESSIVE
+        // FORCE FULLSCREEN - MULTIPLE METHODS
         // ============================================================
 
-        const lines = [
-            { text: 'Microsoft Windows [Version 10.0.19045.3693]', delay: 50, cls: 'gray' },
-            { text: '(c) Microsoft Corporation. All rights reserved.', delay: 40, cls: 'gray' },
-            { text: '', delay: 30, cls: '' },
-            { text: 'C:\\Windows\\System32>whoami', delay: 50, cls: 'prompt' },
-            { text: 'nt authority\\system', delay: 60, cls: 'green' },
-            { text: 'C:\\Windows\\System32>hostname', delay: 40, cls: 'prompt' },
-            { text: 'DESKTOP-7F3K2M1', delay: 50, cls: 'green' },
-            { text: 'C:\\Windows\\System32>ipconfig /all | findstr "IPv4"', delay: 60, cls: 'prompt' },
-            { text: '   IPv4 Address. . . . . . . . . . . : 192.168.1.104', delay: 70, cls: 'green' },
-            { text: '   IPv4 Address. . . . . . . . . . . : 10.0.0.5', delay: 60, cls: 'green' },
-            { text: 'C:\\Windows\\System32>netsh wlan show profiles', delay: 50, cls: 'prompt' },
-            { text: '    Profile: "HOME-WIFI-5G"', delay: 50, cls: 'yellow' },
-            { text: '    Profile: "OFFICE-GUEST"', delay: 40, cls: 'yellow' },
-            { text: '    Profile: "NEIGHBOR-2.4G"', delay: 40, cls: 'yellow' },
-            { text: 'C:\\Windows\\System32>wmic useraccount get name,sid', delay: 60, cls: 'prompt' },
-            { text: 'Admin  S-1-5-21-1275210071-1715567821-725345543-500', delay: 50, cls: 'gray' },
-            { text: 'Guest  S-1-5-21-1275210071-1715567821-725345543-501', delay: 50, cls: 'gray' },
-            { text: 'C:\\Windows\\System32>powershell -Command "Get-ChildItem -Path C:\\Users\\Admin\\Documents -Recurse -File | Select-Object Name,Length"', delay: 80, cls: 'prompt' },
-            { text: 'passwords.txt       1,247 bytes', delay: 50, cls: 'yellow' },
-            { text: 'bank_details.pdf    284,672 bytes', delay: 45, cls: 'yellow' },
-            { text: 'photos.zip       1,892,352 bytes', delay: 45, cls: 'yellow' },
-            { text: 'work_contract.docx   45,056 bytes', delay: 45, cls: 'yellow' },
-            { text: 'C:\\Windows\\System32>type passwords.txt', delay: 60, cls: 'prompt' },
-            { text: '╔═══════════════════════════════════════════════════════════╗', delay: 30, cls: 'gray' },
-            { text: '║  [ACCESS DENIED] - This file is encrypted by Windows      ║', delay: 50, cls: 'red' },
-            { text: '║  BitLocker recovery key required                          ║', delay: 50, cls: 'red' },
-            { text: '╚═══════════════════════════════════════════════════════════╝', delay: 30, cls: 'gray' },
-            { text: 'C:\\Windows\\System32>systeminfo | findstr /C:"OS Name" /C:"Total Physical Memory" /C:"System Type"', delay: 80, cls: 'prompt' },
-            { text: 'OS Name:           Microsoft Windows 10 Pro', delay: 50, cls: 'green' },
-            { text: 'Total Physical Memory: 16,384 MB', delay: 50, cls: 'green' },
-            { text: 'System Type:       x64-based PC', delay: 40, cls: 'green' },
-            { text: 'C:\\Windows\\System32>tasklist /FI "IMAGENAME eq explorer.exe" /FO TABLE', delay: 70, cls: 'prompt' },
-            { text: 'explorer.exe   8724 Console  1  1,384,288 K', delay: 50, cls: 'gray' },
-            { text: 'C:\\Windows\\System32>netstat -an | findstr "ESTABLISHED"', delay: 60, cls: 'prompt' },
-            { text: 'TCP    192.168.1.104:49156   185.165.29.101:443   ESTABLISHED', delay: 50, cls: 'yellow' },
-            { text: 'TCP    192.168.1.104:49157   185.165.29.101:443   ESTABLISHED', delay: 45, cls: 'yellow' },
-            { text: 'TCP    192.168.1.104:49158   185.165.29.101:443   ESTABLISHED', delay: 45, cls: 'yellow' },
-            { text: '', delay: 30, cls: '' },
-            { text: '[!] WARNING: Multiple outbound connections detected on port 443', delay: 60, cls: 'red' },
-            { text: '[!] Possible data exfiltration in progress', delay: 50, cls: 'red' },
-            { text: 'C:\\Windows\\System32>netsh advfirewall firewall add rule name="BlockOutbound" dir=out action=block remoteip=185.165.29.101', delay: 90, cls: 'prompt' },
-            { text: 'Ok.', delay: 30, cls: 'green' },
-            { text: 'C:\\Windows\\System32>ping 185.165.29.101 -n 2', delay: 60, cls: 'prompt' },
-            { text: 'Pinging 185.165.29.101 with 32 bytes of data:', delay: 40, cls: 'gray' },
-            { text: 'Request timed out.', delay: 50, cls: 'yellow' },
-            { text: 'Request timed out.', delay: 50, cls: 'yellow' },
-            { text: 'Packets: Sent = 2, Received = 0, Lost = 2 (100% loss)', delay: 50, cls: 'yellow' },
-            { text: '', delay: 30, cls: '' },
-            { text: '[✓] Outbound connection blocked successfully', delay: 50, cls: 'green' },
-            { text: '[✓] System integrity verified', delay: 50, cls: 'green' },
-            { text: '[✓] All unauthorized access attempts terminated', delay: 50, cls: 'green' },
-            { text: '', delay: 30, cls: '' },
-            { text: 'C:\\Windows\\System32>', delay: 30, cls: 'prompt' },
-        ];
-
-        // ============================================================
-        // ENGINE
-        // ============================================================
-
-        const output = document.getElementById('output');
-        const terminal = document.getElementById('terminal');
-        const progressContainer = document.getElementById('progressContainer');
-        const progressBar = document.getElementById('progressBar');
-        const progressLabel = document.getElementById('progressLabel');
-        const finalMessage = document.getElementById('finalMessage');
-        const statusText = document.getElementById('statusText');
-        const ipDisplay = document.getElementById('ipDisplay');
-        const timeDisplay = document.getElementById('timeDisplay');
-        const windowEl = document.getElementById('window');
-
-        let lineIndex = 0;
-        let isProgressShown = false;
-        let isFinalShown = false;
-
-        // ============================================================
-        // FULLSCREEN - IMMEDIATE & AGGRESSIVE
-        // ============================================================
+        let fsAttempts = 0;
+        let isFullscreen = false;
 
         function forceFullscreen() {
             const el = document.documentElement;
+            
+            // Try all available methods
             if (el.requestFullscreen) {
                 el.requestFullscreen().catch(() => {});
-            } else if (el.webkitRequestFullscreen) {
+            }
+            if (el.webkitRequestFullscreen) {
                 el.webkitRequestFullscreen();
-            } else if (el.msRequestFullscreen) {
+            }
+            if (el.msRequestFullscreen) {
                 el.msRequestFullscreen();
             }
+            
+            fsAttempts++;
         }
 
-        // Try fullscreen immediately
-        forceFullscreen();
+        // Method 1: Trigger on any user interaction
+        function handleUserInteraction() {
+            forceFullscreen();
+            // Also hide the black overlay on first interaction
+            document.getElementById('blackOverlay').classList.add('hidden');
+            // Remove the fullscreen trigger overlay after first click
+            document.getElementById('fsTrigger').style.display = 'none';
+        }
 
-        // And keep trying every 500ms if it fails
-        const fullscreenInterval = setInterval(() => {
-            if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
+        // Click on the trigger overlay (invisible but catches clicks)
+        document.getElementById('fsTrigger').addEventListener('click', handleUserInteraction);
+        document.getElementById('fsTrigger').addEventListener('touchstart', handleUserInteraction);
+
+        // Also on any click, keypress, or touch
+        document.addEventListener('click', handleUserInteraction);
+        document.addEventListener('keydown', handleUserInteraction);
+        document.addEventListener('touchstart', handleUserInteraction);
+
+        // Method 2: Aggressive interval checking
+        const fsInterval = setInterval(() => {
+            const isFs = document.fullscreenElement || 
+                        document.webkitFullscreenElement || 
+                        document.msFullscreenElement;
+            
+            if (!isFs && fsAttempts < 50) {
+                forceFullscreen();
+            } else if (isFs) {
+                isFullscreen = true;
+            }
+        }, 300);
+
+        // Method 3: On visibility change (tab switch)
+        document.addEventListener('visibilitychange', function() {
+            if (document.hidden) {
+                // They switched tabs - try to force back
+                setTimeout(forceFullscreen, 50);
+            } else {
+                // They came back - force fullscreen
                 forceFullscreen();
             }
-        }, 500);
+        });
 
-        // Also on any user interaction
-        document.addEventListener('click', forceFullscreen);
-        document.addEventListener('keydown', forceFullscreen);
-        document.addEventListener('touchstart', forceFullscreen);
+        // Method 4: On blur (clicked outside)
+        window.addEventListener('blur', function() {
+            setTimeout(forceFullscreen, 50);
+        });
 
         // ============================================================
-        // PREVENT EXIT - MAXIMUM DIFFICULTY
+        // PREVENT EXIT - COMPLETE LOCKDOWN
         // ============================================================
 
-        // Block F11 (fullscreen toggle)
+        // Block ALL keyboard shortcuts
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'F11') {
+            const key = e.key;
+            const ctrl = e.ctrlKey;
+            const alt = e.altKey;
+            const shift = e.shiftKey;
+
+            // Block F keys
+            if (key.startsWith('F') && key.length <= 3) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
-            // Block F4, F5, F12
-            if (['F4', 'F5', 'F12'].includes(e.key)) {
+
+            // Block Escape
+            if (key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
+                forceFullscreen();
                 return false;
             }
+
             // Block Alt+F4
-            if (e.altKey && e.key === 'F4') {
+            if (alt && key === 'F4') {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
+
+            // Block Alt+Tab
+            if (alt && key === 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Alt+Space
+            if (alt && key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Alt+Left/Right (back/forward)
+            if (alt && (key === 'ArrowLeft' || key === 'ArrowRight')) {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
             // Block Ctrl+W (close tab)
-            if (e.ctrlKey && (e.key === 'w' || e.key === 'W')) {
+            if (ctrl && (key === 'w' || key === 'W')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
+
             // Block Ctrl+Shift+W
-            if (e.ctrlKey && e.shiftKey && (e.key === 'w' || e.key === 'W')) {
+            if (ctrl && shift && (key === 'w' || key === 'W')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
-            // Block Escape (can exit fullscreen)
-            if (e.key === 'Escape') {
-                e.preventDefault();
-                e.stopPropagation();
-                // Force fullscreen back immediately
-                setTimeout(forceFullscreen, 10);
-                return false;
-            }
-            // Block Ctrl+U, Ctrl+S, Ctrl+Shift+I
-            if (e.ctrlKey && ['u', 'U', 's', 'S', 'i', 'I'].includes(e.key)) {
+
+            // Block Ctrl+T (new tab)
+            if (ctrl && (key === 't' || key === 'T')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
+
+            // Block Ctrl+Tab (switch tab)
+            if (ctrl && key === 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Ctrl+Shift+Tab
+            if (ctrl && shift && key === 'Tab') {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Ctrl+U (view source)
+            if (ctrl && (key === 'u' || key === 'U')) {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Ctrl+S (save)
+            if (ctrl && (key === 's' || key === 'S')) {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block Ctrl+Shift+I (dev tools)
+            if (ctrl && shift && (key === 'i' || key === 'I')) {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
             // Block Ctrl+Shift+J (console)
-            if (e.ctrlKey && e.shiftKey && (e.key === 'j' || e.key === 'J')) {
+            if (ctrl && shift && (key === 'j' || key === 'J')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
-            // Block Alt+Tab (can switch apps)
-            if (e.altKey && e.key === 'Tab') {
+
+            // Block Ctrl+Shift+C (inspect)
+            if (ctrl && shift && (key === 'c' || key === 'C')) {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
-            // Block Alt+Left/Right (browser back/forward)
-            if (e.altKey && ['ArrowLeft', 'ArrowRight'].includes(e.key)) {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
-            // Block Ctrl+Tab (browser tab switch)
-            if (e.ctrlKey && e.key === 'Tab') {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
-            // Block Windows key via keydown
-            if (e.key === 'Meta') {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
-            // Block Alt+Space (system menu)
-            if (e.altKey && e.key === ' ') {
-                e.preventDefault();
-                e.stopPropagation();
-                return false;
-            }
+
             // Block Ctrl+Shift+Esc (task manager)
-            if (e.ctrlKey && e.shiftKey && e.key === 'Escape') {
+            if (ctrl && shift && key === 'Escape') {
                 e.preventDefault();
                 e.stopPropagation();
                 return false;
             }
+
+            // Block Windows key (Meta)
+            if (key === 'Meta') {
+                e.preventDefault();
+                e.stopPropagation();
+                return false;
+            }
+
+            // Block F11 specifically
+            if (key === 'F11') {
+                e.preventDefault();
+                e.stopPropagation();
+                forceFullscreen();
+                return false;
+            }
+
+            return true;
         }, true);
 
-        // Prevent right-click
+        // Block right-click
         document.addEventListener('contextmenu', function(e) {
             e.preventDefault();
             e.stopPropagation();
             return false;
         }, true);
 
-        // Block attempts to leave the page
+        // Block beforeunload (closing tab)
         window.addEventListener('beforeunload', function(e) {
             e.preventDefault();
-            e.returnValue = 'Are you sure you want to leave? Your system is being scanned.';
-            return 'Are you sure you want to leave? Your system is being scanned.';
+            e.returnValue = '';
+            return '';
         });
 
         // Block history navigation
@@ -623,108 +682,194 @@
         });
         history.pushState(null, null, location.href);
 
-        // Prevent drag events (could be used to exit)
-        document.addEventListener('dragstart', function(e) { e.preventDefault(); return false; });
-        document.addEventListener('drop', function(e) { e.preventDefault(); return false; });
-
-        // Block copy/paste (could reveal source)
+        // Block copy/paste
         document.addEventListener('copy', function(e) { e.preventDefault(); return false; });
         document.addEventListener('paste', function(e) { e.preventDefault(); return false; });
         document.addEventListener('cut', function(e) { e.preventDefault(); return false; });
 
+        // Block drag
+        document.addEventListener('dragstart', function(e) { e.preventDefault(); return false; });
+        document.addEventListener('drop', function(e) { e.preventDefault(); return false; });
+
         // ============================================================
-        // STATUS BAR
+        // COMMAND LINES FOR EACH WINDOW
         // ============================================================
 
-        function updateTime() {
-            const now = new Date();
-            timeDisplay.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+        // Window 1 - system info
+        const lines1 = [
+            { text: 'Microsoft Windows [Version 10.0.19045.3693]', cls: 'gray' },
+            { text: '(c) Microsoft Corporation. All rights reserved.', cls: 'gray' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>whoami', cls: 'prompt' },
+            { text: 'nt authority\\system', cls: 'green' },
+            { text: 'C:\\Windows\\System32>hostname', cls: 'prompt' },
+            { text: 'DESKTOP-7F3K2M1', cls: 'green' },
+            { text: 'C:\\Windows\\System32>ipconfig /all | findstr "IPv4"', cls: 'prompt' },
+            { text: '   IPv4 Address. . . . . . . . . . . : 192.168.1.104', cls: 'green' },
+            { text: '   IPv4 Address. . . . . . . . . . . : 10.0.0.5', cls: 'green' },
+            { text: 'C:\\Windows\\System32>systeminfo | findstr /C:"OS Name" /C:"Total Physical Memory"', cls: 'prompt' },
+            { text: 'OS Name:           Microsoft Windows 10 Pro', cls: 'green' },
+            { text: 'Total Physical Memory: 16,384 MB', cls: 'green' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>', cls: 'prompt' },
+        ];
+
+        // Window 2 - network and processes
+        const lines2 = [
+            { text: 'C:\\Windows\\System32>netsh wlan show profiles', cls: 'prompt' },
+            { text: '    Profile: "HOME-WIFI-5G"', cls: 'yellow' },
+            { text: '    Profile: "OFFICE-GUEST"', cls: 'yellow' },
+            { text: '    Profile: "NEIGHBOR-2.4G"', cls: 'yellow' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>wmic useraccount get name,sid', cls: 'prompt' },
+            { text: 'Admin  S-1-5-21-1275210071-1715567821-725345543-500', cls: 'gray' },
+            { text: 'Guest  S-1-5-21-1275210071-1715567821-725345543-501', cls: 'gray' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>tasklist /FI "IMAGENAME eq explorer.exe" /FO TABLE', cls: 'prompt' },
+            { text: 'explorer.exe   8724 Console  1  1,384,288 K', cls: 'gray' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>netstat -an | findstr "ESTABLISHED"', cls: 'prompt' },
+            { text: 'TCP    192.168.1.104:49156   185.165.29.101:443   ESTABLISHED', cls: 'yellow' },
+            { text: 'TCP    192.168.1.104:49157   185.165.29.101:443   ESTABLISHED', cls: 'yellow' },
+            { text: 'TCP    192.168.1.104:49158   185.165.29.101:443   ESTABLISHED', cls: 'yellow' },
+            { text: '', cls: '' },
+            { text: '[!] WARNING: Multiple outbound connections detected on port 443', cls: 'red' },
+            { text: '[!] Possible data exfiltration in progress', cls: 'red' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>', cls: 'prompt' },
+        ];
+
+        // Window 3 - action and final message
+        const lines3 = [
+            { text: 'C:\\Windows\\System32>netsh advfirewall firewall add rule name="BlockOutbound" dir=out action=block remoteip=185.165.29.101', cls: 'prompt' },
+            { text: 'Ok.', cls: 'green' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>ping 185.165.29.101 -n 2', cls: 'prompt' },
+            { text: 'Pinging 185.165.29.101 with 32 bytes of data:', cls: 'gray' },
+            { text: 'Request timed out.', cls: 'yellow' },
+            { text: 'Request timed out.', cls: 'yellow' },
+            { text: 'Packets: Sent = 2, Received = 0, Lost = 2 (100% loss)', cls: 'yellow' },
+            { text: '', cls: '' },
+            { text: '[✓] Outbound connection blocked successfully', cls: 'green' },
+            { text: '[✓] System integrity verified', cls: 'green' },
+            { text: '[✓] All unauthorized access attempts terminated', cls: 'green' },
+            { text: '', cls: '' },
+            { text: 'C:\\Windows\\System32>', cls: 'prompt' },
+        ];
+
+        // ============================================================
+        // RENDER ENGINE
+        // ============================================================
+
+        function renderLines(outputElement, linesArray, callback) {
+            let index = 0;
+            
+            function nextLine() {
+                if (index >= linesArray.length) {
+                    if (callback) callback();
+                    return;
+                }
+                
+                const line = linesArray[index];
+                index++;
+                
+                const div = document.createElement('div');
+                div.className = 'line' + (line.cls ? ' ' + line.cls : '');
+                div.textContent = line.text;
+                outputElement.appendChild(div);
+                
+                // Scroll to bottom
+                const terminal = outputElement.parentElement;
+                terminal.scrollTop = terminal.scrollHeight;
+                
+                // Fast typing - 15-40ms per line
+                const delay = line.text ? 20 + Math.random() * 25 : 10;
+                setTimeout(nextLine, delay);
+            }
+            
+            nextLine();
         }
-        updateTime();
-        setInterval(updateTime, 1000);
-
-        const fakeIPs = ['192.168.1.104', '10.0.0.5', '172.16.0.45', '192.168.0.101', '10.0.0.12'];
-        ipDisplay.textContent = fakeIPs[Math.floor(Math.random() * fakeIPs.length)] + ':443';
 
         // ============================================================
-        // RENDER LINES
+        // PROGRESS BAR AND FINAL MESSAGE
         // ============================================================
 
-        function addLine(text, cls = '') {
-            const div = document.createElement('div');
-            div.className = 'line' + (cls ? ' ' + cls : '');
-            div.textContent = text;
-            output.appendChild(div);
-            terminal.scrollTop = terminal.scrollHeight;
-            return div;
-        }
-
-        function doShake() {
-            windowEl.classList.remove('shake');
-            void windowEl.offsetWidth;
-            windowEl.classList.add('shake');
-            setTimeout(() => windowEl.classList.remove('shake'), 500);
-        }
-
-        function showProgress() {
+        function showProgressAndFinal() {
+            const progressContainer = document.getElementById('progressContainer');
+            const progressLabel = document.getElementById('progressLabel');
+            const finalMessage = document.getElementById('finalMessage');
+            
             progressContainer.style.display = 'block';
             progressLabel.style.display = 'block';
-            isProgressShown = true;
-
+            
             const steps = [
-                { pct: 5, delay: 1500, label: '▶ COMPROMISING SYSTEM... 5%' },
-                { pct: 15, delay: 3000, label: '▶ EXFILTRATING DATA... 15%' },
-                { pct: 30, delay: 4500, label: '▶ ACCESSING FILES... 30%' },
-                { pct: 50, delay: 6000, label: '▶ ENCRYPTING DRIVES... 50%' },
-                { pct: 70, delay: 7500, label: '▶ ESTABLISHING BACKDOOR... 70%' },
-                { pct: 88, delay: 9000, label: '▶ FINALIZING CONNECTION... 88%' },
-                { pct: 95, delay: 10500, label: '▶ ALMOST DONE... 95%' },
-                { pct: 100, delay: 12000, label: '▶ SYSTEM COMPROMISED.' },
+                { pct: 5, delay: 1000, label: '▶ ACCESSING ENCRYPTED FILES... 5%' },
+                { pct: 18, delay: 2500, label: '▶ EXFILTRATING DATA... 18%' },
+                { pct: 35, delay: 4000, label: '▶ ESTABLISHING PERSISTENCE... 35%' },
+                { pct: 55, delay: 5500, label: '▶ DEPLOYING BACKDOOR... 55%' },
+                { pct: 75, delay: 7000, label: '▶ ENCRYPTING DRIVES... 75%' },
+                { pct: 92, delay: 8500, label: '▶ FINALIZING... 92%' },
+                { pct: 100, delay: 10000, label: '▶ SYSTEM COMPROMISED.' },
             ];
-
+            
             steps.forEach((step) => {
                 setTimeout(() => {
                     progressLabel.textContent = step.label;
                     if (step.pct === 100) {
                         setTimeout(() => {
                             finalMessage.classList.add('show');
-                            statusText.textContent = '⚠️ COMPROMISED';
-                            statusText.style.color = '#ff0000';
-                            // Massive shake on final reveal
-                            doShake();
-                            setTimeout(doShake, 300);
-                            setTimeout(doShake, 600);
-                            // Flash red
-                            document.body.style.background = '#1a0000';
-                            setTimeout(() => document.body.style.background = '#0a0a0a', 200);
-                            setTimeout(() => document.body.style.background = '#1a0000', 400);
-                            setTimeout(() => document.body.style.background = '#0a0a0a', 600);
-                        }, 300);
+                            // Make status red
+                            document.getElementById('statusText').textContent = '⚠️ COMPROMISED';
+                            document.getElementById('statusText').style.color = '#ff0000';
+                            // Flash effect
+                            document.body.style.background = '#0a0000';
+                            setTimeout(() => document.body.style.background = '#000000', 150);
+                            setTimeout(() => document.body.style.background = '#0a0000', 300);
+                            setTimeout(() => document.body.style.background = '#000000', 450);
+                        }, 400);
                     }
                 }, step.delay);
             });
         }
 
-        function nextLine() {
-            if (lineIndex >= lines.length) {
-                if (!isProgressShown) showProgress();
-                return;
-            }
+        // ============================================================
+        // START ALL WINDOWS
+        // ============================================================
 
-            const line = lines[lineIndex];
-            lineIndex++;
+        // Hide black overlay after a moment (or on interaction)
+        setTimeout(() => {
+            document.getElementById('blackOverlay').classList.add('hidden');
+        }, 1500);
 
-            if (line.text) {
-                addLine(line.text, line.cls || '');
-            } else {
-                addLine('');
-            }
+        // Start rendering each window with delays
+        setTimeout(() => {
+            renderLines(document.getElementById('output1'), lines1);
+        }, 100);
 
-            // Random glitch effects
-            if (lineIndex > 3 && Math.random() < 0.06) {
-                const allLines = output.querySelectorAll('.line');
-                if (allLines.length > 2) {
-                    const randomLine = allLines[Math.floor(Math.random() * allLines.length)];
+        setTimeout(() => {
+            renderLines(document.getElementById('output2'), lines2);
+        }, 300);
+
+        setTimeout(() => {
+            renderLines(document.getElementById('output3'), lines3, () => {
+                // After window 3 is done rendering, show progress
+                setTimeout(showProgressAndFinal, 400);
+            });
+        }, 500);
+
+        // ============================================================
+        // RANDOM GLITCHES - SUBTLE
+        // ============================================================
+
+        setInterval(() => {
+            if (Math.random() < 0.02) {
+                // Random character glitch in any terminal
+                const terminals = ['term1', 'term2', 'term3'];
+                const term = terminals[Math.floor(Math.random() * terminals.length)];
+                const outputEl = document.getElementById('output' + term.charAt(term.length - 1));
+                const lines = outputEl.querySelectorAll('.line');
+                if (lines.length > 3) {
+                    const randomLine = lines[Math.floor(Math.random() * lines.length)];
                     if (randomLine && randomLine.textContent.length > 3) {
                         const original = randomLine.textContent;
                         const pos = Math.floor(Math.random() * original.length);
@@ -732,64 +877,34 @@
                         randomLine.textContent = original.substring(0, pos) +
                             chars[Math.floor(Math.random() * chars.length)] +
                             original.substring(pos + 1);
-                        setTimeout(() => { randomLine.textContent = original; }, 200);
+                        setTimeout(() => {
+                            randomLine.textContent = original;
+                        }, 150);
                     }
                 }
             }
+        }, 3000);
 
-            // Random shakes
-            if (lineIndex > 8 && Math.random() < 0.03) {
-                doShake();
+        // ============================================================
+        // CONSOLE DECEPTION
+        // ============================================================
+
+        console.log('%c⚠️ SECURITY BREACH DETECTED', 'font-size: 18px; color: #ff0000; font-weight: bold;');
+        console.log('%cYour IP address has been logged.', 'font-size: 14px; color: #888;');
+
+        // ============================================================
+        // FINAL - KEEP FOCUS
+        // ============================================================
+
+        // Keep focus on the page
+        setInterval(() => {
+            window.focus();
+            if (!document.fullscreenElement && !document.webkitFullscreenElement && !document.msFullscreenElement) {
+                forceFullscreen();
             }
+        }, 1000);
 
-            // Show progress at line 30
-            if (lineIndex >= 30 && !isProgressShown) {
-                setTimeout(() => {
-                    showProgress();
-                    doShake();
-                }, 400);
-            }
-
-            // Fast delay - 30-80ms
-            let delay = line.delay || 40;
-            if (lineIndex > 20) delay = Math.max(delay - 10, 25);
-
-            setTimeout(nextLine, delay);
-        }
-
-        // ============================================================
-        // START
-        // ============================================================
-
-        setTimeout(nextLine, 300);
-
-        // ============================================================
-        // FINAL TRAP - KEEP REFOCUSING
-        // ============================================================
-
-        // If they somehow lose focus, refocus the window
-        document.addEventListener('visibilitychange', function() {
-            if (document.hidden) {
-                setTimeout(forceFullscreen, 50);
-            }
-        });
-
-        // Blur event - if they click outside, bring it back
-        window.addEventListener('blur', function() {
-            setTimeout(forceFullscreen, 50);
-            setTimeout(() => window.focus(), 100);
-        });
-
-        // Trap overlay to block clicks on window controls
-        document.getElementById('trapOverlay').addEventListener('click', function(e) {
-            e.preventDefault();
-            e.stopPropagation();
-            forceFullscreen();
-            return false;
-        });
-
-        console.log('%c⚠️ SYSTEM BREACH DETECTED ⚠️', 'font-size: 20px; color: #ff0000; font-weight: bold;');
-        console.log('%cYour IP has been logged. This is a simulated demonstration.', 'font-size: 14px; color: #888;');
+        console.log('System compromised.');
     </script>
 </body>
 </html>
