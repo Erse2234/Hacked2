@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Windows Command Processor</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #0a0a0a;
+            color: #c0c0c0;
+            font-family: 'Consolas', 'Lucida Console', 'Courier New', monospace;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+            overflow: hidden;
+            cursor: default;
+        }
+
+        /* Subtle CRT scanline effect - very faint */
+        body::before {
+            content: '';
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.03) 0px,
+                rgba(0, 0, 0, 0.03) 1px,
+                transparent 1px,
+                transparent 3px
+            );
+            pointer-events: none;
+            z-index: 1000;
+        }
+
+        .window {
+            background: #1a1a1a;
+            border: 1px solid #3a3a3a;
+            border-radius: 6px;
+            width: 100%;
+            max-width: 850px;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.9), 0 0 80px rgba(0, 50, 0, 0.1);
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* Windows title bar */
+        .title-bar {
+            background: #2d2d2d;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid #3a3a3a;
+            user-select: none;
+        }
+
+        .window-controls {
+            display: flex;
+            gap: 8px;
+            margin-right: 12px;
+        }
+
+        .control {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .control.close { background: #e74c3c; }
+        .control.minimize { background: #f1c40f; }
+        .control.maximize { background: #2ecc71; }
+
+        .title-text {
+            color: #c0c0c0;
+            font-size: 12px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            flex: 1;
+        }
+
+        .title-text span {
+            background: #3a3a3a;
+            padding: 1px 10px;
+            border-radius: 3px;
+            font-size: 11px;
+        }
+
+        /* Main terminal area */
+        .terminal {
+            background: #0a0a0a;
+            padding: 16px 20px;
+            min-height: 450px;
+            max-height: 600px;
+            overflow-y: auto;
+            font-size: 13.5px;
+            line-height: 1.5;
+            position: relative;
+        }
+
+        .terminal::-webkit-scrollbar {
+            width: 8px;
+            background: #0a0a0a;
+        }
+
+        .terminal::-webkit-scrollbar-thumb {
+            background: #2a2a2a;
+            border-radius: 4px;
+        }
+
+        .line {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+            opacity: 0;
+            animation: typeIn 0.15s ease forwards;
+            margin-bottom: 1px;
+        }
+
+        @keyframes typeIn {
+            0% { opacity: 0; }
+            100% { opacity: 1; }
+        }
+
+        /* Color classes for realism */
+        .green { color: #4af626; }
+        .yellow { color: #e6db74; }
+        .red { color: #ff4444; }
+        .blue { color: #66d9ef; }
+        .gray { color: #888888; }
+        .white { color: #f8f8f2; }
+        .cyan { color: #66d9ef; }
+        .magenta { color: #f92672; }
+
+        .prompt {
+            color: #4af626;
+        }
+
+        .path {
+            color: #66d9ef;
+        }
+
+        .command {
+            color: #f8f8f2;
+        }
+
+        .highlight {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 0 2px;
+        }
+
+        .blink-cursor {
+            display: inline-block;
+            width: 10px;
+            height: 18px;
+            background: #c0c0c0;
+            animation: blink 0.8s step-end infinite;
+            vertical-align: text-bottom;
+            margin-left: 2px;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        /* Progress bar - subtle, like a real command */
+        .progress-container {
+            margin-top: 6px;
+            width: 100%;
+            background: #1a1a1a;
+            border: 1px solid #2a2a2a;
+            border-radius: 3px;
+            padding: 1px;
+        }
+
+        .progress-bar {
+            height: 16px;
+            background: #4af626;
+            width: 0%;
+            animation: progressFill 18s ease-in-out forwards;
+            border-radius: 2px;
+            position: relative;
+        }
+
+        .progress-bar::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+            animation: shimmer 1s infinite;
+        }
+
+        @keyframes shimmer {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+
+        @keyframes progressFill {
+            0% { width: 0%; }
+            10% { width: 3%; }
+            25% { width: 12%; }
+            40% { width: 25%; }
+            55% { width: 42%; }
+            70% { width: 61%; }
+            82% { width: 78%; }
+            92% { width: 90%; }
+            100% { width: 100%; }
+        }
+
+        .progress-label {
+            color: #888;
+            font-size: 11px;
+            margin-top: 4px;
+            text-align: center;
+            font-family: 'Consolas', monospace;
+        }
+
+        /* Subtle screen shake - only at specific moments */
+        .shake {
+            animation: screenShake 0.08s ease-in-out 8;
+        }
+
+        @keyframes screenShake {
+            0%, 100% { transform: translate(0, 0); }
+            25% { transform: translate(-2px, 1px); }
+            75% { transform: translate(2px, -1px); }
+        }
+
+        /* Glitch flash - very subtle */
+        .flash {
+            animation: flashFade 0.1s ease;
+        }
+
+        @keyframes flashFade {
+            0% { background: rgba(74, 246, 38, 0.05); }
+            100% { background: transparent; }
+        }
+
+        /* Hidden final message */
+        .final-message {
+            display: none;
+            margin-top: 20px;
+            padding: 15px;
+            border: 1px solid #2a2a2a;
+            border-radius: 4px;
+            background: #0d0d0d;
+            text-align: center;
+        }
+
+        .final-message.show {
+            display: block;
+            animation: fadeIn 0.5s ease;
+        }
+
+        @keyframes fadeIn {
+            0% { opacity: 0; transform: translateY(10px); }
+            100% { opacity: 1; transform: translateY(0); }
+        }
+
+        .final-message .big {
+            font-size: 20px;
+            color: #4af626;
+            font-weight: bold;
+        }
+
+        .final-message .sub {
+            color: #888;
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        /* Status bar at bottom */
+        .status-bar {
+            background: #1a1a1a;
+            border-top: 1px solid #2a2a2a;
+            padding: 4px 16px;
+            font-size: 11px;
+            color: #666;
+            display: flex;
+            justify-content: space-between;
+            font-family: 'Segoe UI', Arial, sans-serif;
+        }
+
+        .status-bar .status-item {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+        }
+
+        .status-dot.green { background: #4af626; animation: pulse 1.5s infinite; }
+        .status-dot.red { background: #ff4444; animation: pulse 0.5s infinite; }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.3; }
+        }
+
+        /* Fullscreen hint */
+        .hint {
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255,255,255,0.08);
+            font-size: 11px;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            z-index: 1001;
+            pointer-events: none;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            .terminal {
+                font-size: 11px;
+                padding: 12px 14px;
+                min-height: 350px;
+            }
+            .title-text {
+                font-size: 11px;
+            }
+            .window {
+                border-radius: 4px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="window" id="window">
+        <!-- Windows-style title bar -->
+        <div class="title-bar">
+            <div class="window-controls">
+                <span class="control close"></span>
+                <span class="control minimize"></span>
+                <span class="control maximize"></span>
+            </div>
+            <div class="title-text">
+                <span>Administrator: C:\Windows\System32\cmd.exe</span>
+            </div>
+        </div>
+
+        <!-- Terminal output -->
+        <div class="terminal" id="terminal">
+            <!-- Lines will be injected by JavaScript -->
+            <div id="output"></div>
+
+            <!-- Progress bar -->
+            <div class="progress-container" id="progressContainer" style="display:none;">
+                <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div class="progress-label" id="progressLabel" style="display:none;">Processing... 0%</div>
+
+            <!-- Final message -->
+            <div class="final-message" id="finalMessage">
+                <div class="big">► CONNECTION ESTABLISHED ◄</div>
+                <div class="sub">Your system has been accessed remotely. All activity is being logged.</div>
+                <div class="sub" style="font-size:11px; color:#555; margin-top:12px;">This is a simulated security demonstration. No data was actually accessed.</div>
+            </div>
+        </div>
+
+        <!-- Status bar -->
+        <div class="status-bar">
+            <span class="status-item">
+                <span class="status-dot green"></span>
+                <span id="statusText">Connected</span>
+            </span>
+            <span class="status-item">
+                <span id="ipDisplay">192.168.1.104:443</span>
+            </span>
+            <span class="status-item">
+                <span id="timeDisplay"></span>
+            </span>
+        </div>
+    </div>
+
+    <div class="hint">[ click anywhere to enter fullscreen ]</div>
+
+    <script>
+        // ============================================================
+        // SCRIPT DATA - Realistic command sequence
+        // ============================================================
+
+        const lines = [
+            // Start with a clean prompt
+            { text: '', delay: 300, cls: '' },
+
+            // First command: whoami
+            { text: 'C:\\Users\\Admin>whoami', delay: 400, cls: 'prompt' },
+            { text: 'win10\\administrator', delay: 600, cls: 'green' },
+
+            // Hostname
+            { text: 'C:\\Users\\Admin>hostname', delay: 400, cls: 'prompt' },
+            { text: 'DESKTOP-7F3K2M1', delay: 500, cls: 'green' },
+
+            // IP config
+            { text: 'C:\\Users\\Admin>ipconfig /all | findstr "IPv4"', delay: 500, cls: 'prompt' },
+            { text: '   IPv4 Address. . . . . . . . . . . : 192.168.1.104', delay: 700, cls: 'green' },
+            { text: '   IPv4 Address. . . . . . . . . . . : 10.0.0.5', delay: 600, cls: 'green' },
+
+            // Network scan attempt
+            { text: 'C:\\Users\\Admin>netsh wlan show profiles', delay: 500, cls: 'prompt' },
+            { text: '    Profile: "HOME-WIFI-5G"', delay: 500, cls: 'yellow' },
+            { text: '    Profile: "OFFICE-GUEST"', delay: 400, cls: 'yellow' },
+            { text: '    Profile: "NEIGHBOR-2.4G"', delay: 400, cls: 'yellow' },
+
+            // Key export attempt (fake)
+            { text: 'C:\\Users\\Admin>wmic useraccount get name,sid', delay: 500, cls: 'prompt' },
+            { text: 'Admin  S-1-5-21-1275210071-1715567821-725345543-500', delay: 600, cls: 'gray' },
+            { text: 'Guest  S-1-5-21-1275210071-1715567821-725345543-501', delay: 500, cls: 'gray' },
+
+            // PowerShell command - directory listing
+            { text: 'C:\\Users\\Admin>powershell -Command "Get-ChildItem -Path C:\\Users\\Admin\\Documents -Recurse -File | Select-Object Name,Length"', delay: 800, cls: 'prompt' },
+            { text: 'passwords.txt       1,247 bytes', delay: 600, cls: 'yellow' },
+            { text: 'bank_details.pdf    284,672 bytes', delay: 500, cls: 'yellow' },
+            { text: 'photos.zip       1,892,352 bytes', delay: 500, cls: 'yellow' },
+            { text: 'work_contract.docx   45,056 bytes', delay: 500, cls: 'yellow' },
+
+            // Attempt to access a file (fake)
+            { text: 'C:\\Users\\Admin>type passwords.txt', delay: 700, cls: 'prompt' },
+            { text: '╔═══════════════════════════════════════════════════════════╗', delay: 300, cls: 'gray' },
+            { text: '║  [ACCESS DENIED] - This file is encrypted by Windows      ║', delay: 500, cls: 'red' },
+            { text: '║  BitLocker recovery key required                          ║', delay: 500, cls: 'red' },
+            { text: '╚═══════════════════════════════════════════════════════════╝', delay: 300, cls: 'gray' },
+
+            // System info collection
+            { text: 'C:\\Users\\Admin>systeminfo | findstr /C:"OS Name" /C:"Total Physical Memory" /C:"System Type"', delay: 800, cls: 'prompt' },
+            { text: 'OS Name:           Microsoft Windows 10 Pro', delay: 500, cls: 'green' },
+            { text: 'Total Physical Memory: 16,384 MB', delay: 500, cls: 'green' },
+            { text: 'System Type:       x64-based PC', delay: 400, cls: 'green' },
+
+            // Running processes
+            { text: 'C:\\Users\\Admin>tasklist /FI "IMAGENAME eq explorer.exe" /FO TABLE', delay: 700, cls: 'prompt' },
+            { text: 'explorer.exe   8724 Console  1  1,384,288 K', delay: 500, cls: 'gray' },
+
+            // Netstat - active connections
+            { text: 'C:\\Users\\Admin>netstat -an | findstr "ESTABLISHED"', delay: 600, cls: 'prompt' },
+            { text: 'TCP    192.168.1.104:49156   185.165.29.101:443   ESTABLISHED', delay: 500, cls: 'yellow' },
+            { text: 'TCP    192.168.1.104:49157   185.165.29.101:443   ESTABLISHED', delay: 450, cls: 'yellow' },
+            { text: 'TCP    192.168.1.104:49158   185.165.29.101:443   ESTABLISHED', delay: 450, cls: 'yellow' },
+
+            // Suspicious activity notice
+            { text: '', delay: 800, cls: '' },
+            { text: '[!] WARNING: Multiple outbound connections detected on port 443', delay: 600, cls: 'red' },
+            { text: '[!] Possible data exfiltration in progress', delay: 500, cls: 'red' },
+
+            // Attempt to stop the connection
+            { text: 'C:\\Users\\Admin>netsh advfirewall firewall add rule name="BlockOutbound" dir=out action=block remoteip=185.165.29.101', delay: 900, cls: 'prompt' },
+            { text: 'Ok.', delay: 400, cls: 'green' },
+
+            // Check if it worked
+            { text: 'C:\\Users\\Admin>ping 185.165.29.101 -n 2', delay: 600, cls: 'prompt' },
+            { text: 'Pinging 185.165.29.101 with 32 bytes of data:', delay: 400, cls: 'gray' },
+            { text: 'Request timed out.', delay: 500, cls: 'yellow' },
+            { text: 'Request timed out.', delay: 500, cls: 'yellow' },
+            { text: 'Packets: Sent = 2, Received = 0, Lost = 2 (100% loss)', delay: 500, cls: 'yellow' },
+
+            // Final status
+            { text: '', delay: 600, cls: '' },
+            { text: '[✓] Outbound connection blocked successfully', delay: 500, cls: 'green' },
+            { text: '[✓] System integrity verified', delay: 500, cls: 'green' },
+            { text: '[✓] All unauthorized access attempts terminated', delay: 500, cls: 'green' },
+
+            // Show progress bar
+            { text: '', delay: 400, cls: '' },
+            { text: 'C:\\Users\\Admin>', delay: 300, cls: 'prompt' },
+        ];
+
+        // ============================================================
+        // RENDER ENGINE
+        // ============================================================
+
+        const output = document.getElementById('output');
+        const terminal = document.getElementById('terminal');
+        const progressContainer = document.getElementById('progressContainer');
+        const progressBar = document.getElementById('progressBar');
+        const progressLabel = document.getElementById('progressLabel');
+        const finalMessage = document.getElementById('finalMessage');
+        const statusText = document.getElementById('statusText');
+        const ipDisplay = document.getElementById('ipDisplay');
+        const timeDisplay = document.getElementById('timeDisplay');
+
+        let lineIndex = 0;
+        let isProgressShown = false;
+        let isFinalShown = false;
+        let shakeCount = 0;
+
+        // Update time in status bar
+        function updateTime() {
+            const now = new Date();
+            timeDisplay.textContent = now.toLocaleTimeString('en-US', { hour12: false });
+        }
+        updateTime();
+        setInterval(updateTime, 1000);
+
+        // Generate a random IP for the status bar
+        function randomIP() {
+            const parts = [];
+            for (let i = 0; i < 4; i++) {
+                parts.push(Math.floor(Math.random() * 255));
+            }
+            return parts.join('.');
+        }
+        // Use a more realistic-looking IP
+        const fakeIPs = ['192.168.1.104', '10.0.0.5', '172.16.0.45', '192.168.0.101'];
+        ipDisplay.textContent = fakeIPs[Math.floor(Math.random() * fakeIPs.length)] + ':443';
+
+        // Track if user has interacted
+        let hasInteracted = false;
+        let isFullscreen = false;
+
+        // Fullscreen on any click/tap
+        document.addEventListener('click', function() {
+            if (!document.fullscreenElement && !isFullscreen) {
+                document.documentElement.requestFullscreen().catch(() => {});
+                isFullscreen = true;
+            }
+            hasInteracted = true;
+        });
+
+        // Also track keypresses for interaction
+        document.addEventListener('keydown', function() {
+            hasInteracted = true;
+        });
+
+        // Function to add a line to the terminal
+        function addLine(text, cls = '') {
+            const div = document.createElement('div');
+            div.className = 'line';
+            if (cls) {
+                div.className = 'line ' + cls;
+            }
+            // Handle special characters
+            div.textContent = text;
+            output.appendChild(div);
+
+            // Auto-scroll
+            terminal.scrollTop = terminal.scrollHeight;
+
+            return div;
+        }
+
+        // Show the progress bar
+        function showProgress() {
+            progressContainer.style.display = 'block';
+            progressLabel.style.display = 'block';
+            isProgressShown = true;
+
+            // Update progress label
+            const intervals = [
+                { pct: 3, delay: 2000 },
+                { pct: 12, delay: 4000 },
+                { pct: 25, delay: 6000 },
+                { pct: 42, delay: 8000 },
+                { pct: 61, delay: 10000 },
+                { pct: 78, delay: 12000 },
+                { pct: 90, delay: 14000 },
+                { pct: 98, delay: 16000 },
+                { pct: 100, delay: 18000 },
+            ];
+
+            intervals.forEach((item) => {
+                setTimeout(() => {
+                    progressLabel.textContent = `Processing... ${item.pct}%`;
+                    if (item.pct === 100) {
+                        progressLabel.textContent = 'Processing... Complete.';
+                        setTimeout(() => {
+                            finalMessage.classList.add('show');
+                            statusText.textContent = 'Secure';
+                            statusText.style.color = '#4af626';
+                            // Add a final flash
+                            document.getElementById('window').classList.add('flash');
+                            setTimeout(() => {
+                                document.getElementById('window').classList.remove('flash');
+                            }, 200);
+                        }, 500);
+                    }
+                }, item.delay);
+            });
+        }
+
+        // Trigger a screen shake
+        function doShake() {
+            const win = document.getElementById('window');
+            win.classList.remove('shake');
+            // Force reflow
+            void win.offsetWidth;
+            win.classList.add('shake');
+            shakeCount++;
+            setTimeout(() => {
+                win.classList.remove('shake');
+            }, 800);
+        }
+
+        // Process the next line
+        function nextLine() {
+            if (lineIndex >= lines.length) {
+                // All lines done - show progress if not already shown
+                if (!isProgressShown) {
+                    showProgress();
+                }
+                return;
+            }
+
+            const line = lines[lineIndex];
+            lineIndex++;
+
+            // Add the line with appropriate styling
+            if (line.text) {
+                addLine(line.text, line.cls || '');
+            } else {
+                // Empty line - just a spacer
+                addLine('');
+            }
+
+            // Random glitch effects
+            if (lineIndex > 5 && Math.random() < 0.08) {
+                // Random character corruption on a previous line
+                const allLines = output.querySelectorAll('.line');
+                if (allLines.length > 2) {
+                    const randomLine = allLines[Math.floor(Math.random() * allLines.length)];
+                    if (randomLine && randomLine.textContent.length > 5) {
+                        const original = randomLine.textContent;
+                        const pos = Math.floor(Math.random() * original.length);
+                        const chars = '!@#$%^&*()_+{}|:<>?~';
+                        const newText = original.substring(0, pos) +
+                            chars[Math.floor(Math.random() * chars.length)] +
+                            original.substring(pos + 1);
+                        randomLine.textContent = newText;
+                        setTimeout(() => {
+                            randomLine.textContent = original;
+                        }, 300);
+                    }
+                }
+            }
+
+            // Random screen shake
+            if (lineIndex > 10 && Math.random() < 0.04) {
+                doShake();
+            }
+
+            // Random status text changes
+            if (lineIndex > 8 && Math.random() < 0.06) {
+                const statuses = ['Connected', 'Transmitting', 'Receiving', 'Idle', 'Authenticated'];
+                statusText.textContent = statuses[Math.floor(Math.random() * statuses.length)];
+                setTimeout(() => {
+                    statusText.textContent = 'Connected';
+                }, 1000);
+            }
+
+            // Determine next delay
+            let delay = line.delay || 300;
+
+            // If we've reached a certain point, show progress
+            if (lineIndex > 30 && !isProgressShown) {
+                // Show progress after a brief pause
+                setTimeout(() => {
+                    showProgress();
+                    // Also do a shake
+                    doShake();
+                }, 800);
+                // Skip the rest of the lines? No, continue but with a longer delay
+                delay = 100;
+            }
+
+            // Schedule the next line
+            setTimeout(nextLine, delay);
+        }
+
+        // Start the sequence
+        setTimeout(nextLine, 600);
+
+        // ============================================================
+        // ADDITIONAL REALISM
+        // ============================================================
+
+        // Periodically update the status bar IP
+        setInterval(() => {
+            const currentIP = ipDisplay.textContent.split(':')[0];
+            if (Math.random() < 0.1) {
+                const newIP = fakeIPs[Math.floor(Math.random() * fakeIPs.length)];
+                if (newIP !== currentIP) {
+                    ipDisplay.textContent = newIP + ':443';
+                    // Briefly flash the status
+                    ipDisplay.style.color = '#4af626';
+                    setTimeout(() => {
+                        ipDisplay.style.color = '';
+                    }, 200);
+                }
+            }
+        }, 5000);
+
+        // Random glitch flashes on the screen
+        setInterval(() => {
+            if (Math.random() < 0.03) {
+                document.getElementById('window').classList.add('flash');
+                setTimeout(() => {
+                    document.getElementById('window').classList.remove('flash');
+                }, 150);
+            }
+        }, 4000);
+
+        // Prevent right-click
+        document.addEventListener('contextmenu', function(e) {
+            e.preventDefault();
+            return false;
+        });
+
+        // Prevent Ctrl+U, Ctrl+S, F12
+        document.addEventListener('keydown', function(e) {
+            if (e.ctrlKey && (e.key === 'u' || e.key === 'U' || e.key === 's' || e.key === 'S' || e.key === 'i' || e.key === 'I')) {
+                e.preventDefault();
+                return false;
+            }
+            if (e.key === 'F12') {
+                e.preventDefault();
+                return false;
+            }
+            // Prevent Alt+F4
+            if (e.altKey && e.key === 'F4') {
+                e.preventDefault();
+                return false;
+            }
+        });
+
+        // Prevent text selection
+        document.addEventListener('selectstart', function(e) {
+            e.preventDefault();
+        });
+
+        // Console trick - if they open dev tools, show a message
+        console.log('%c⚠️ SECURITY ALERT ⚠️', 'font-size: 18px; color: #ff4444; font-weight: bold;');
+        console.log('%cUnauthorized access attempt detected. Your IP has been logged.', 'font-size: 14px; color: #888;');
+
+        // ============================================================
+        // FINAL TOUCH - HIDE THE PROGRESS BAR AUTO-START
+        // ============================================================
+
+        // We want the progress bar to appear AFTER the commands run,
+        // which is triggered inside nextLine() at lineIndex > 30
+
+        console.log('Terminal simulation started. This is a harmless demonstration.');
+    </script>
+</body>
+</html>
